@@ -1,0 +1,177 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Organization ke andar user ka role
+enum UserRole {
+  ADMIN
+  AGENT
+  VIEWER
+}
+
+// Ticket lifecycle
+enum TicketStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+  CLOSED
+}
+
+// Ticket priority
+enum TicketPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum NotificationType {
+  TICKET_ASSIGNED
+  NEW_COMMENT
+  STATUS_CHANGED
+  SLA_WARNING
+  SLA_BREACHED
+  TICKET_RESOLVED
+}
+
+model Organization {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String   @db.VarChar(150)
+  slug      String   @unique @db.VarChar(100)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  users      User[]
+  tickets    Ticket[]
+  slaSetting SlaSetting?
+}
+
+model User {
+  id             String   @id @default(uuid()) @db.Uuid
+  organizationId String   @db.Uuid
+  name           String   @db.VarChar(150)
+  email          String   @unique @db.VarChar(255)
+  passwordHash   String
+  role           UserRole @default(AGENT)
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  createdTickets  Ticket[]       @relation("TicketCreator")
+  assignedTickets Ticket[]       @relation("TicketAssignee")
+  comments        Comment[]      @relation("CommentAuthor")
+  notifications   Notification[]
+  refreshTokens   RefreshToken[]
+
+  // Required for same-organization composite foreign keys.
+  @@unique([id, organizationId])
+  @@index([organizationId, role])
+}
+
+model Ticket {
+  id             String         @id @default(uuid()) @db.Uuid
+  organizationId String         @db.Uuid
+  title          String         @db.VarChar(200)
+  description    String         @db.Text
+  status         TicketStatus   @default(OPEN)
+  priority       TicketPriority @default(MEDIUM)
+
+  createdById String  @db.Uuid
+  assigneeId  String? @db.Uuid
+
+  firstResponseAt DateTime?
+  slaDueAt        DateTime?
+  slaBreachedAt   DateTime?
+  isOverdue       Boolean   @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  createdBy User @relation("TicketCreator", fields: [createdById, organizationId], references: [id, organizationId], onDelete: Restrict)
+
+  assignee User? @relation("TicketAssignee", fields: [assigneeId, organizationId], references: [id, organizationId], onDelete: Restrict)
+
+  comments      Comment[]
+  notifications Notification[]
+
+  // Required for comments to reference a ticket within the same tenant.
+  @@unique([id, organizationId])
+  @@index([organizationId, status, createdAt])
+  @@index([organizationId, priority, createdAt])
+  @@index([organizationId, assigneeId])
+  @@index([organizationId, isOverdue])
+}
+
+model Comment {
+  id             String   @id @default(uuid()) @db.Uuid
+  organizationId String   @db.Uuid
+  ticketId       String   @db.Uuid
+  authorId       String   @db.Uuid
+  body           String   @db.Text
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  ticket Ticket @relation(fields: [ticketId, organizationId], references: [id, organizationId], onDelete: Cascade)
+
+  author User @relation("CommentAuthor", fields: [authorId, organizationId], references: [id, organizationId], onDelete: Restrict)
+
+  @@index([organizationId, ticketId, createdAt])
+}
+
+model SlaSetting {
+  id             String @id @default(uuid()) @db.Uuid
+  organizationId String @unique @db.Uuid
+
+  highPriorityMinutes   Int @default(60)
+  urgentPriorityMinutes Int @default(15)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+}
+
+model Notification {
+  id             String  @id @default(uuid()) @db.Uuid
+  organizationId String  @db.Uuid
+  userId         String  @db.Uuid
+  ticketId       String? @db.Uuid
+
+  type    NotificationType
+  title   String           @db.VarChar(200)
+  message String           @db.Text
+  isRead  Boolean          @default(false)
+  readAt  DateTime?
+
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId, organizationId], references: [id, organizationId], onDelete: Cascade)
+
+  ticket Ticket? @relation(fields: [ticketId, organizationId], references: [id, organizationId], onDelete: Cascade)
+
+  @@index([organizationId, userId, isRead, createdAt])
+  @@index([organizationId, ticketId])
+}
+
+model RefreshToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  tokenHash String    @unique
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}

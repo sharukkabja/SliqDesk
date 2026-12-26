@@ -31,7 +31,6 @@ export const updateUserRoleSchema = z.object({
 
 export type CreateUserInput = z.infer<typeof createUserSchema>;
 
-
 export const getUsersQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
 

@@ -33,11 +33,7 @@ export const createComment = async (
     }
 
     // Agent can comment only on assigned or unassigned tickets
-    if (
-      role === "AGENT" &&
-      ticket.assigneeId !== null &&
-      ticket.assigneeId !== userId
-    ) {
+    if (role === "AGENT" && ticket.assigneeId !== null && ticket.assigneeId !== userId) {
       throw new Error("TICKET_ACCESS_DENIED");
     }
 
@@ -72,10 +68,7 @@ export const createComment = async (
     // Record first Admin/Agent response only once
     let firstResponseRecorded = false;
 
-    if (
-      (role === "ADMIN" || role === "AGENT") &&
-      !ticket.firstResponseAt
-    ) {
+    if ((role === "ADMIN" || role === "AGENT") && !ticket.firstResponseAt) {
       const updated = await tx.ticket.updateMany({
         where: {
           id: ticketId,
@@ -93,10 +86,9 @@ export const createComment = async (
     return {
       comment,
       firstResponseRecorded,
-      recipientIds: [
-        ticket.createdById,
-        ticket.assigneeId,
-      ].filter((id): id is string => id !== null),
+      recipientIds: [ticket.createdById, ticket.assigneeId].filter(
+        (id): id is string => id !== null,
+      ),
     };
   });
 
@@ -105,14 +97,9 @@ export const createComment = async (
     try {
       await removeSlaJob(ticketId);
 
-      console.log(
-        `SLA job removed after first response for ticket: ${ticketId}`,
-      );
+      console.log(`SLA job removed after first response for ticket: ${ticketId}`);
     } catch (error) {
-      console.error(
-        `Failed to remove SLA job for ticket ${ticketId}:`,
-        error,
-      );
+      console.error(`Failed to remove SLA job for ticket ${ticketId}:`, error);
     }
   }
 
@@ -130,21 +117,14 @@ export const createComment = async (
       userId,
     );
   } catch (error) {
-    console.error(
-      `Failed to send comment notifications for ticket ${ticketId}:`,
-      error,
-    );
+    console.error(`Failed to send comment notifications for ticket ${ticketId}:`, error);
   }
 
   return result.comment;
 };
 
-
 // Get ticket comments
-export const getTicketComments = async (
-  ticketId: string,
-  organizationId: string,
-) => {
+export const getTicketComments = async (ticketId: string, organizationId: string) => {
   const ticket = await prisma.ticket.findFirst({
     where: {
       id: ticketId,

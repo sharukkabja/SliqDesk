@@ -6,6 +6,4 @@ export const getNotificationsQuerySchema = z.object({
   unread: z.enum(["true", "false"]).optional(),
 });
 
-export type GetNotificationsQuery = z.infer<
-  typeof getNotificationsQuerySchema
->;
+export type GetNotificationsQuery = z.infer<typeof getNotificationsQuerySchema>;

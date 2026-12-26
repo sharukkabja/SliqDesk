@@ -22,11 +22,7 @@ export const slaQueue = new Queue<SlaJobData>(SLA_QUEUE_NAME, {
   },
 });
 
-export const scheduleSlaJob = async (
-  ticketId: string,
-  organizationId: string,
-  slaDueAt: Date,
-) => {
+export const scheduleSlaJob = async (ticketId: string, organizationId: string, slaDueAt: Date) => {
   const jobId = `sla-${ticketId}`;
 
   // Remove an existing pending job before rescheduling

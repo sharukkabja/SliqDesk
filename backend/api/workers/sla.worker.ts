@@ -1,4 +1,3 @@
-
 import { Worker } from "bullmq";
 import Redis from "ioredis";
 
@@ -44,10 +43,7 @@ export const slaWorker = new Worker<SlaJobData>(
     }
 
     // Step 2: Only HIGH and URGENT tickets have SLA
-    if (
-      ticket.priority !== "HIGH" &&
-      ticket.priority !== "URGENT"
-    ) {
+    if (ticket.priority !== "HIGH" && ticket.priority !== "URGENT") {
       console.log("SLA skipped: Ticket priority does not require SLA");
       return;
     }
@@ -66,10 +62,7 @@ export const slaWorker = new Worker<SlaJobData>(
     }
 
     // Step 4: Make sure the actual deadline has passed
-    if (
-      !ticket.slaBreachedAt &&
-      ticket.slaDueAt.getTime() > Date.now()
-    ) {
+    if (!ticket.slaBreachedAt && ticket.slaDueAt.getTime() > Date.now()) {
       console.log("SLA skipped: Deadline has not passed yet");
       return;
     }
@@ -153,27 +146,22 @@ export const slaWorker = new Worker<SlaJobData>(
       existingNotifications.map((notification) => notification.userId),
     );
 
-    const pendingRecipientIds = recipientIds.filter(
-      (userId) => !notifiedUserIds.has(userId),
-    );
+    const pendingRecipientIds = recipientIds.filter((userId) => !notifiedUserIds.has(userId));
 
     // Step 8: Notify remaining organization members
     if (pendingRecipientIds.length > 0) {
-      await createNotifications(
-        pendingRecipientIds,
-        {
-          organizationId,
-          ticketId,
-          type: "SLA_BREACHED",
-          title: "Ticket SLA breached",
-          message: `No first response was received within the SLA time for ticket: ${ticket.title}`,
-        },
-      );
+      await createNotifications(pendingRecipientIds, {
+        organizationId,
+        ticketId,
+        type: "SLA_BREACHED",
+        title: "Ticket SLA breached",
+        message: `No first response was received within the SLA time for ticket: ${ticket.title}`,
+      });
     }
 
     console.log(
       `SLA breach processed for ticket: ${ticketId}. ` +
-      `Notified ${pendingRecipientIds.length} members.`,
+        `Notified ${pendingRecipientIds.length} members.`,
     );
   },
 

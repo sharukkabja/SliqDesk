@@ -1,4 +1,3 @@
-
 import type { Request, Response } from "express";
 
 import * as ticketService from "../services/ticket.service";
@@ -118,10 +117,7 @@ export const getTickets = async (req: Request, res: Response) => {
 
     const auth = res.locals.auth as AuthPayload;
 
-    const result = await ticketService.getTickets(
-      auth.organizationId,
-      validation.data,
-    );
+    const result = await ticketService.getTickets(auth.organizationId, validation.data);
 
     return res.status(200).json({
       success: true,
@@ -148,10 +144,7 @@ export const getTicketById = async (req: Request, res: Response) => {
 
     const auth = res.locals.auth as AuthPayload;
 
-    const ticket = await ticketService.getTicketById(
-      ticketId,
-      auth.organizationId,
-    );
+    const ticket = await ticketService.getTicketById(ticketId, auth.organizationId);
 
     return res.status(200).json({
       success: true,
@@ -190,10 +183,10 @@ export const updateTicket = async (req: Request, res: Response) => {
     const auth = res.locals.auth as AuthPayload;
 
     if (auth.role !== "ADMIN" && auth.role !== "AGENT") {
-        return res.status(403).json({
-            success: false,
-            message: "Viewers cannot update tickets",
-        });
+      return res.status(403).json({
+        success: false,
+        message: "Viewers cannot update tickets",
+      });
     }
 
     const ticket = await ticketService.updateTicket(
@@ -241,10 +234,10 @@ export const assignTicket = async (req: Request, res: Response) => {
     const auth = res.locals.auth as AuthPayload;
 
     if (auth.role !== "ADMIN" && auth.role !== "AGENT") {
-        return res.status(403).json({
-            success: false,
-            message: "Viewers cannot update tickets",
-        });
+      return res.status(403).json({
+        success: false,
+        message: "Viewers cannot update tickets",
+      });
     }
 
     const ticket = await ticketService.assignTicket(
@@ -266,10 +259,7 @@ export const assignTicket = async (req: Request, res: Response) => {
 };
 
 // 6. Update ticket status
-export const updateTicketStatus = async (
-  req: Request,
-  res: Response,
-) => {
+export const updateTicketStatus = async (req: Request, res: Response) => {
   try {
     const ticketId = getTicketId(req);
 
@@ -295,19 +285,19 @@ export const updateTicketStatus = async (
     const auth = res.locals.auth as AuthPayload;
 
     if (auth.role !== "ADMIN" && auth.role !== "AGENT") {
-        return res.status(403).json({
-            success: false,
-            message: "Viewers cannot update tickets",
-        });
+      return res.status(403).json({
+        success: false,
+        message: "Viewers cannot update tickets",
+      });
     }
 
     const ticket = await ticketService.updateTicketStatus(
-                    ticketId,
-                    auth.organizationId,
-                    auth.userId,
-                    auth.role,
-                    validation.data.status,
-                );
+      ticketId,
+      auth.organizationId,
+      auth.userId,
+      auth.role,
+      validation.data.status,
+    );
 
     return res.status(200).json({
       success: true,
@@ -320,16 +310,11 @@ export const updateTicketStatus = async (
 };
 
 // Get ticket assignees
-export const getTicketAssignees = async (
-  req: Request,
-  res: Response,
-) => {
+export const getTicketAssignees = async (req: Request, res: Response) => {
   try {
     const auth = res.locals.auth as AuthPayload;
 
-    const assignees = await ticketService.getTicketAssignees(
-      auth.organizationId,
-    );
+    const assignees = await ticketService.getTicketAssignees(auth.organizationId);
 
     return res.status(200).json({
       success: true,

@@ -1,18 +1,10 @@
 import type { Request, Response } from "express";
 
-import {
-  getSlaSettings,
-  updateSlaSettings,
-} from "../services/sla.service";
+import { getSlaSettings, updateSlaSettings } from "../services/sla.service";
 
-import {
-  updateSlaSettingsSchema,
-} from "../validators/sla.validator";
+import { updateSlaSettingsSchema } from "../validators/sla.validator";
 
-export const getSettings = async (
-  req: Request,
-  res: Response,
-) => {
+export const getSettings = async (req: Request, res: Response) => {
   try {
     const { organizationId } = res.locals.auth;
 
@@ -33,10 +25,7 @@ export const getSettings = async (
   }
 };
 
-export const updateSettings = async (
-  req: Request,
-  res: Response,
-) => {
+export const updateSettings = async (req: Request, res: Response) => {
   try {
     const { organizationId } = res.locals.auth;
 
@@ -49,10 +38,7 @@ export const updateSettings = async (
       });
     }
 
-    const settings = await updateSlaSettings(
-      organizationId,
-      validation.data,
-    );
+    const settings = await updateSlaSettings(organizationId, validation.data);
 
     return res.status(200).json({
       success: true,

@@ -1,65 +1,55 @@
 import prisma from "../config/prisma";
 import type { UpdateSlaSettingsInput } from "../validators/sla.validator";
 
-// Get organization SLA settings
-export const getSlaSettings = async (
-  organizationId: string,
-) => {
-  const settings = await prisma.slaSetting.findUnique({
-    where: {
-      organizationId,
-    },
-    select: {
-      id: true,
-      organizationId: true,
-      highPriorityMinutes: true,
-      urgentPriorityMinutes: true,
-      createdAt: true,
-      updatedAt: true,
-    },
-  });
+export const createSlaService = (db: typeof prisma) => {
+  const getSlaSettings = async (organizationId: string) => {
+    const settings = await db.slaSetting.findUnique({
+      where: { organizationId },
+      select: {
+        id: true,
+        organizationId: true,
+        highPriorityMinutes: true,
+        urgentPriorityMinutes: true,
+        createdAt: true,
+        updatedAt: true,
+      },
+    });
 
-  // Return default settings if organization has no saved settings
-  if (!settings) {
-    return {
-      organizationId,
-      highPriorityMinutes: 60,
-      urgentPriorityMinutes: 15,
-    };
-  }
+    if (!settings) {
+      return {
+        organizationId,
+        highPriorityMinutes: 60,
+        urgentPriorityMinutes: 15,
+      };
+    }
 
-  return settings;
+    return settings;
+  };
+
+  const updateSlaSettings = async (organizationId: string, data: UpdateSlaSettingsInput) => {
+    return db.slaSetting.upsert({
+      where: { organizationId },
+      update: { ...data },
+      create: {
+        organizationId,
+        highPriorityMinutes: data.highPriorityMinutes ?? 60,
+        urgentPriorityMinutes: data.urgentPriorityMinutes ?? 15,
+      },
+      select: {
+        id: true,
+        organizationId: true,
+        highPriorityMinutes: true,
+        urgentPriorityMinutes: true,
+        createdAt: true,
+        updatedAt: true,
+      },
+    });
+  };
+
+  return { getSlaSettings, updateSlaSettings };
 };
 
-// Update organization SLA settings
-export const updateSlaSettings = async (
-  organizationId: string,
-  data: UpdateSlaSettingsInput,
-) => {
-  return prisma.slaSetting.upsert({
-    where: {
-      organizationId,
-    },
+const slaService = createSlaService(prisma);
 
-    // Update existing settings
-    update: {
-      ...data,
-    },
-
-    // Create settings if they don't exist
-    create: {
-      organizationId,
-      highPriorityMinutes: data.highPriorityMinutes ?? 60,
-      urgentPriorityMinutes: data.urgentPriorityMinutes ?? 15,
-    },
-
-    select: {
-      id: true,
-      organizationId: true,
-      highPriorityMinutes: true,
-      urgentPriorityMinutes: true,
-      createdAt: true,
-      updatedAt: true,
-    },
-  });
-};
+export const getSlaSettings = slaService.getSlaSettings;
+export const updateSlaSettings = slaService.updateSlaSettings;

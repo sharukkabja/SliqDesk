@@ -1,6 +1,10 @@
 import { io } from "socket.io-client";
 
-const token = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJvcmdhbml6YXRpb25JZCI6IjYzMjJmODZhLWNlMzUtNDYyOS1hNjczLTcyZmNhODFlZDkyMiIsInJvbGUiOiJBR0VOVCIsImlhdCI6MTc5ODIwNzg0MSwiZXhwIjoxNzk4MjA4NzQxLCJzdWIiOiJjNjMwYjg1My02NDg4LTRmMWQtOGQ3NC1iOWRjMDhjYTNhZDAifQ.9waGxzcJ0HA2vS6uIjC9ki9Nag1eAOSNCuDULm84-0w";
+const token = process.env.SOCKET_TEST_TOKEN;
+
+if (!token) {
+  throw new Error("SOCKET_TEST_TOKEN environment variable is required");
+}
 
 const socket = io("http://localhost:5000", {
   auth: {

@@ -1,4 +1,3 @@
-
 import { Request, Response, NextFunction } from "express";
 import jwt from "jsonwebtoken";
 
@@ -8,11 +7,7 @@ export interface AuthPayload {
   role: "ADMIN" | "AGENT" | "VIEWER";
 }
 
-export const authenticateToken = (
-  req: Request,
-  res: Response,
-  next: NextFunction,
-) => {
+export const authenticateToken = (req: Request, res: Response, next: NextFunction) => {
   try {
     const authHeader = req.headers.authorization;
 
@@ -55,11 +50,7 @@ export const authenticateToken = (
     });
   }
 };
-export const requireAdmin = (
-  req: Request,
-  res: Response,
-  next: NextFunction,
-) => {
+export const requireAdmin = (req: Request, res: Response, next: NextFunction) => {
   const auth = res.locals.auth as AuthPayload | undefined;
 
   if (!auth) {
@@ -79,11 +70,7 @@ export const requireAdmin = (
   next();
 };
 
-export const requireStaff = (
-  req: Request,
-  res: Response,
-  next: NextFunction,
-) => {
+export const requireStaff = (req: Request, res: Response, next: NextFunction) => {
   const auth = res.locals.auth as AuthPayload | undefined;
 
   if (!auth) {

@@ -1,4 +1,3 @@
-
 import { Prisma } from "@prisma/client";
 import prisma from "../config/prisma";
 import type {
@@ -15,6 +14,116 @@ const allowedTransitions: Record<string, string[]> = {
   IN_PROGRESS: ["OPEN", "RESOLVED"],
   RESOLVED: ["IN_PROGRESS", "CLOSED"],
   CLOSED: [],
+};
+
+export const createTicketService = (db: typeof prisma, notify: typeof createNotifications) => {
+  const getTicketById = async (ticketId: string, organizationId: string) => {
+    const ticket = await db.ticket.findFirst({
+      where: {
+        id: ticketId,
+        organizationId,
+      },
+      include: {
+        createdBy: {
+          select: { id: true, name: true, email: true },
+        },
+        assignee: {
+          select: { id: true, name: true, email: true, role: true },
+        },
+        comments: {
+          orderBy: { createdAt: "asc" },
+          include: {
+            author: {
+              select: { id: true, name: true, email: true, role: true },
+            },
+          },
+        },
+      },
+    });
+
+    if (!ticket) {
+      throw new Error("TICKET_NOT_FOUND");
+    }
+
+    return ticket;
+  };
+
+  const updateTicketStatus = async (
+    ticketId: string,
+    organizationId: string,
+    userId: string,
+    role: "ADMIN" | "AGENT",
+    newStatus: "OPEN" | "IN_PROGRESS" | "RESOLVED" | "CLOSED",
+  ) => {
+    const updatedTicket = await db.$transaction(
+      async (tx) => {
+        const ticket = await tx.ticket.findFirst({
+          where: { id: ticketId, organizationId },
+        });
+
+        if (!ticket) throw new Error("TICKET_NOT_FOUND");
+
+        if (role === "AGENT" && ticket.assigneeId !== null && ticket.assigneeId !== userId) {
+          throw new Error("TICKET_ACCESS_DENIED");
+        }
+
+        if (ticket.status === "CLOSED") {
+          throw new Error("TICKET_CLOSED");
+        }
+
+        if (ticket.status === newStatus) {
+          throw new Error("SAME_STATUS");
+        }
+
+        const allowed = allowedTransitions[ticket.status] ?? [];
+
+        if (!allowed.includes(newStatus)) {
+          throw new Error("INVALID_STATUS_TRANSITION");
+        }
+
+        return tx.ticket.update({
+          where: {
+            id_organizationId: { id: ticketId, organizationId },
+          },
+          data: { status: newStatus },
+          select: {
+            id: true,
+            title: true,
+            status: true,
+            priority: true,
+            assigneeId: true,
+            createdById: true,
+            updatedAt: true,
+          },
+        });
+      },
+      { isolationLevel: "Serializable" },
+    );
+
+    const recipientIds = [updatedTicket.createdById, updatedTicket.assigneeId].filter(
+      (id): id is string => id !== null,
+    );
+
+    try {
+      await notify(
+        recipientIds,
+        {
+          organizationId,
+          ticketId: updatedTicket.id,
+          type: newStatus === "RESOLVED" ? "TICKET_RESOLVED" : "STATUS_CHANGED",
+          title: "Ticket status updated",
+          message: `Ticket "${updatedTicket.title}" status changed to ${newStatus}.`,
+        },
+        userId,
+      );
+    } catch (error) {
+      console.error("Ticket status notification failed:", error);
+    }
+
+    return updatedTicket;
+  };
+
+  return { getTicketById, updateTicketStatus };
 };
 
 // Helper: Validate active Admin/Agent assignee
@@ -72,10 +181,7 @@ export const createTicket = async (
     }
 
     // Calculate SLA deadline
-    const slaDueAt =
-      slaMinutes !== null
-        ? new Date(Date.now() + slaMinutes * 60 * 1000)
-        : null;
+    const slaDueAt = slaMinutes !== null ? new Date(Date.now() + slaMinutes * 60 * 1000) : null;
 
     // Create ticket
     return tx.ticket.create({
@@ -108,16 +214,9 @@ export const createTicket = async (
   // 2. Schedule SLA job after transaction commits
   if (ticket.slaDueAt) {
     try {
-      await scheduleSlaJob(
-        ticket.id,
-        organizationId,
-        ticket.slaDueAt,
-      );
+      await scheduleSlaJob(ticket.id, organizationId, ticket.slaDueAt);
     } catch (error) {
-      console.error(
-        `Failed to schedule SLA job for ticket ${ticket.id}:`,
-        error,
-      );
+      console.error(`Failed to schedule SLA job for ticket ${ticket.id}:`, error);
     }
   }
 
@@ -125,21 +224,9 @@ export const createTicket = async (
   return ticket;
 };
 
-
 // 2. Get tickets with search, filters and pagination
-export const getTickets = async (
-  organizationId: string,
-  filters: GetTicketsQuery,
-) => {
-  const {
-    page,
-    limit,
-    search,
-    status,
-    priority,
-    assigneeId,
-    sortOrder,
-  } = filters;
+export const getTickets = async (organizationId: string, filters: GetTicketsQuery) => {
+  const { page, limit, search, status, priority, assigneeId, sortOrder } = filters;
 
   const where: Prisma.TicketWhereInput = {
     organizationId,
@@ -202,57 +289,6 @@ export const getTickets = async (
   };
 };
 
-// 3. Get ticket details with comments
-export const getTicketById = async (
-  ticketId: string,
-  organizationId: string,
-) => {
-  const ticket = await prisma.ticket.findFirst({
-    where: {
-      id: ticketId,
-      organizationId,
-    },
-    include: {
-      createdBy: {
-        select: {
-          id: true,
-          name: true,
-          email: true,
-        },
-      },
-      assignee: {
-        select: {
-          id: true,
-          name: true,
-          email: true,
-          role: true,
-        },
-      },
-      comments: {
-        orderBy: {
-          createdAt: "asc",
-        },
-        include: {
-          author: {
-            select: {
-              id: true,
-              name: true,
-              email: true,
-              role: true,
-            },
-          },
-        },
-      },
-    },
-  });
-
-  if (!ticket) {
-    throw new Error("TICKET_NOT_FOUND");
-  }
-
-  return ticket;
-};
-
 // 4. Update ticket title, description or priority
 export const updateTicket = async (
   ticketId: string,
@@ -276,11 +312,7 @@ export const updateTicket = async (
       }
 
       // Agent can update only assigned or unassigned tickets
-      if (
-        role === "AGENT" &&
-        ticket.assigneeId !== null &&
-        ticket.assigneeId !== userId
-      ) {
+      if (role === "AGENT" && ticket.assigneeId !== null && ticket.assigneeId !== userId) {
         throw new Error("TICKET_ACCESS_DENIED");
       }
 
@@ -289,9 +321,7 @@ export const updateTicket = async (
       }
 
       // Check whether priority has actually changed
-      const priorityChanged =
-        data.priority !== undefined &&
-        data.priority !== ticket.priority;
+      const priorityChanged = data.priority !== undefined && data.priority !== ticket.priority;
 
       // Keep existing SLA deadline by default
       let slaDueAt = ticket.slaDueAt;
@@ -301,9 +331,7 @@ export const updateTicket = async (
       // - First response has not been received
       // - SLA has not already been breached
       const shouldRescheduleSla =
-        priorityChanged &&
-        !ticket.firstResponseAt &&
-        !ticket.slaBreachedAt;
+        priorityChanged && !ticket.firstResponseAt && !ticket.slaBreachedAt;
 
       if (shouldRescheduleSla) {
         let slaMinutes: number | null = null;
@@ -327,10 +355,7 @@ export const updateTicket = async (
         }
 
         // LOW / MEDIUM priorities have no first-response SLA
-        slaDueAt =
-          slaMinutes !== null
-            ? new Date(Date.now() + slaMinutes * 60 * 1000)
-            : null;
+        slaDueAt = slaMinutes !== null ? new Date(Date.now() + slaMinutes * 60 * 1000) : null;
       }
 
       // Update ticket
@@ -383,26 +408,18 @@ export const updateTicket = async (
   if (shouldRescheduleSla) {
     try {
       if (updatedTicket.slaDueAt) {
-        await scheduleSlaJob(
-          updatedTicket.id,
-          organizationId,
-          updatedTicket.slaDueAt,
-        );
+        await scheduleSlaJob(updatedTicket.id, organizationId, updatedTicket.slaDueAt);
       } else {
         await removeSlaJob(updatedTicket.id);
       }
     } catch (error) {
-      console.error(
-        `Failed to reschedule SLA job for ticket ${updatedTicket.id}:`,
-        error,
-      );
+      console.error(`Failed to reschedule SLA job for ticket ${updatedTicket.id}:`, error);
     }
   }
 
   // 3. Return updated ticket
   return updatedTicket;
 };
-
 
 // 5. Assign or unassign ticket
 export const assignTicket = async (
@@ -427,11 +444,7 @@ export const assignTicket = async (
       }
 
       // Agent can update only assigned or unassigned tickets
-      if (
-        role === "AGENT" &&
-        ticket.assigneeId !== null &&
-        ticket.assigneeId !== userId
-      ) {
+      if (role === "AGENT" && ticket.assigneeId !== null && ticket.assigneeId !== userId) {
         throw new Error("TICKET_ACCESS_DENIED");
       }
 
@@ -470,10 +483,7 @@ export const assignTicket = async (
 
   // Step 2: Send notification after transaction commits
   // Notify only when assignment actually changes
-  if (
-    updatedTicket.assigneeId &&
-    updatedTicket.assigneeId !== userId
-  ) {
+  if (updatedTicket.assigneeId && updatedTicket.assigneeId !== userId) {
     try {
       await createNotification({
         organizationId,
@@ -491,108 +501,6 @@ export const assignTicket = async (
   // Step 3: Return updated ticket
   return updatedTicket;
 };
-
-
-// 6. Update ticket status
-export const updateTicketStatus = async (
-  ticketId: string,
-  organizationId: string,
-  userId: string,
-  role: "ADMIN" | "AGENT",
-  newStatus: "OPEN" | "IN_PROGRESS" | "RESOLVED" | "CLOSED",
-) => {
-  // Step 1: Update ticket inside transaction
-  const updatedTicket = await prisma.$transaction(
-    async (tx) => {
-      const ticket = await tx.ticket.findFirst({
-        where: {
-          id: ticketId,
-          organizationId,
-        },
-      });
-
-      if (!ticket) {
-        throw new Error("TICKET_NOT_FOUND");
-      }
-
-      // Agent can update only assigned or unassigned tickets
-      if (
-        role === "AGENT" &&
-        ticket.assigneeId !== null &&
-        ticket.assigneeId !== userId
-      ) {
-        throw new Error("TICKET_ACCESS_DENIED");
-      }
-
-      if (ticket.status === "CLOSED") {
-        throw new Error("TICKET_CLOSED");
-      }
-
-      if (ticket.status === newStatus) {
-        throw new Error("SAME_STATUS");
-      }
-
-      const allowed = allowedTransitions[ticket.status] ?? [];
-
-      if (!allowed.includes(newStatus)) {
-        throw new Error("INVALID_STATUS_TRANSITION");
-      }
-
-      return tx.ticket.update({
-        where: {
-          id_organizationId: {
-            id: ticketId,
-            organizationId,
-          },
-        },
-        data: {
-          status: newStatus,
-        },
-        select: {
-          id: true,
-          title: true,
-          status: true,
-          priority: true,
-          assigneeId: true,
-          createdById: true,
-          updatedAt: true,
-        },
-      });
-    },
-    {
-      isolationLevel: "Serializable",
-    },
-  );
-
-  // Step 2: Notify ticket creator and assignee
-  const recipientIds = [
-    updatedTicket.createdById,
-    updatedTicket.assigneeId,
-  ].filter((id): id is string => id !== null);
-
-  try {
-    await createNotifications(
-      recipientIds,
-      {
-        organizationId,
-        ticketId: updatedTicket.id,
-        type:
-          newStatus === "RESOLVED"
-            ? "TICKET_RESOLVED"
-            : "STATUS_CHANGED",
-        title: "Ticket status updated",
-        message: `Ticket "${updatedTicket.title}" status changed to ${newStatus}.`,
-      },
-      userId,
-    );
-  } catch (error) {
-    console.error("Ticket status notification failed:", error);
-  }
-
-  // Step 3: Return updated ticket
-  return updatedTicket;
-};
-
 
 // Get all available assignees for dropdown
 export const getTicketAssignees = async (organizationId: string) => {
@@ -615,3 +523,8 @@ export const getTicketAssignees = async (organizationId: string) => {
     },
   });
 };
+
+const ticketService = createTicketService(prisma, createNotifications);
+
+export const getTicketById = ticketService.getTicketById;
+export const updateTicketStatus = ticketService.updateTicketStatus;

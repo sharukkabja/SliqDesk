@@ -1,4 +1,3 @@
-
 import type { Request, Response } from "express";
 import * as userService from "../services/user.service";
 import {
@@ -25,10 +24,7 @@ export const createUser = async (req: Request, res: Response) => {
 
     const auth = res.locals.auth as AuthPayload;
 
-    const user = await userService.createUser(
-      validation.data,
-      auth.organizationId,
-    );
+    const user = await userService.createUser(validation.data, auth.organizationId);
 
     return res.status(201).json({
       success: true,
@@ -58,10 +54,10 @@ export const updateUserRole = async (req: Request, res: Response) => {
     const userId = req.params.userId;
 
     if (typeof userId !== "string" || !userId.trim()) {
-    return res.status(400).json({
+      return res.status(400).json({
         success: false,
         message: "Valid User ID is required",
-    });
+      });
     }
 
     const validation = updateUserRoleSchema.safeParse(req.body);
@@ -128,19 +124,15 @@ export const deactivateUser = async (req: Request, res: Response) => {
     const userId = req.params.userId;
 
     if (typeof userId !== "string" || !userId.trim()) {
-    return res.status(400).json({
+      return res.status(400).json({
         success: false,
         message: "Valid User ID is required",
-    });
+      });
     }
 
     const auth = res.locals.auth as AuthPayload;
 
-    const user = await userService.deactivateUser(
-      userId,
-      auth.organizationId,
-      auth.userId,
-    );
+    const user = await userService.deactivateUser(userId, auth.organizationId, auth.userId);
 
     return res.status(200).json({
       success: true,
@@ -196,10 +188,7 @@ export const getUsers = async (req: Request, res: Response) => {
 
     const auth = res.locals.auth as AuthPayload;
 
-    const result = await userService.getUsers(
-      auth.organizationId,
-      validation.data,
-    );
+    const result = await userService.getUsers(auth.organizationId, validation.data);
 
     return res.status(200).json({
       success: true,

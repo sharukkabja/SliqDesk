@@ -1,15 +1,10 @@
-
 import bcrypt from "bcryptjs";
 import prisma from "../config/prisma";
 import { CreateUserInput } from "../validators/user.validator";
 import type { GetUsersQuery } from "../validators/user.validator";
 
-
 // 1. Create a new organization member
-export const createUser = async (
-  data: CreateUserInput,
-  organizationId: string,
-) => {
+export const createUser = async (data: CreateUserInput, organizationId: string) => {
   const email = data.email.toLowerCase().trim();
 
   // Check whether email is already registered
@@ -195,10 +190,7 @@ export const deactivateUser = async (
 };
 
 // 4. Get organization members with filters and pagination
-export const getUsers = async (
-  organizationId: string,
-  filters: GetUsersQuery,
-) => {
+export const getUsers = async (organizationId: string, filters: GetUsersQuery) => {
   const { page, limit, search, role, isActive } = filters;
 
   const where = {

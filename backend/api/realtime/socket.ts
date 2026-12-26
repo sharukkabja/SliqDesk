@@ -34,8 +34,7 @@ export const initializeSocket = (httpServer: HttpServer) => {
       let token = socket.handshake.auth?.token as string | undefined;
 
       if (!token) {
-        const authorization =
-          socket.handshake.headers.authorization;
+        const authorization = socket.handshake.headers.authorization;
 
         if (authorization?.startsWith("Bearer ")) {
           token = authorization.substring(7);
@@ -52,10 +51,7 @@ export const initializeSocket = (httpServer: HttpServer) => {
       const userId = decoded.sub;
       const organizationId = decoded.organizationId;
 
-      if (
-        typeof userId !== "string" ||
-        typeof organizationId !== "string"
-      ) {
+      if (typeof userId !== "string" || typeof organizationId !== "string") {
         return next(new Error("Invalid authentication token"));
       }
 
@@ -101,14 +97,10 @@ export const initializeSocket = (httpServer: HttpServer) => {
 
     await socket.join([organizationRoom, userRoom]);
 
-    console.log(
-      `Socket connected: ${auth.userId} | ${auth.role}`,
-    );
+    console.log(`Socket connected: ${auth.userId} | ${auth.role}`);
 
     socket.on("disconnect", (reason) => {
-      console.log(
-        `Socket disconnected: ${auth.userId} | ${reason}`,
-      );
+      console.log(`Socket disconnected: ${auth.userId} | ${reason}`);
     });
   });
 
@@ -127,19 +119,11 @@ export const getIO = (): Server => {
 };
 
 // Send event to a specific user
-export const emitToUser = (
-  userId: string,
-  event: string,
-  data: unknown,
-) => {
+export const emitToUser = (userId: string, event: string, data: unknown) => {
   getIO().to(`user:${userId}`).emit(event, data);
 };
 
 // Send event to an organization
-export const emitToOrganization = (
-  organizationId: string,
-  event: string,
-  data: unknown,
-) => {
+export const emitToOrganization = (organizationId: string, event: string, data: unknown) => {
   getIO().to(`org:${organizationId}`).emit(event, data);
 };

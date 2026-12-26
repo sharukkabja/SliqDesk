@@ -104,10 +104,7 @@ export const login = async (email: string, password: string) => {
     throw new Error("INVALID_CREDENTIALS");
   }
 
-  const isPasswordValid = await bcrypt.compare(
-    password,
-    user.passwordHash,
-  );
+  const isPasswordValid = await bcrypt.compare(password, user.passwordHash);
 
   if (!isPasswordValid) {
     throw new Error("INVALID_CREDENTIALS");

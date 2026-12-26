@@ -1,4 +1,3 @@
-
 import { z } from "zod";
 
 // Create ticket
@@ -14,15 +13,9 @@ export const createTicketSchema = z.object({
     .trim()
     .min(5, "Description must be at least 5 characters"),
 
-  priority: z
-    .enum(["LOW", "MEDIUM", "HIGH", "URGENT"])
-    .default("MEDIUM"),
+  priority: z.enum(["LOW", "MEDIUM", "HIGH", "URGENT"]).default("MEDIUM"),
 
-  assigneeId: z
-    .string()
-    .uuid("Invalid assignee ID")
-    .nullable()
-    .optional(),
+  assigneeId: z.string().uuid("Invalid assignee ID").nullable().optional(),
 });
 
 // Get tickets filters
@@ -33,13 +26,9 @@ export const getTicketsQuerySchema = z.object({
 
   search: z.string().trim().max(100).optional(),
 
-  status: z
-    .enum(["OPEN", "IN_PROGRESS", "RESOLVED", "CLOSED"])
-    .optional(),
+  status: z.enum(["OPEN", "IN_PROGRESS", "RESOLVED", "CLOSED"]).optional(),
 
-  priority: z
-    .enum(["LOW", "MEDIUM", "HIGH", "URGENT"])
-    .optional(),
+  priority: z.enum(["LOW", "MEDIUM", "HIGH", "URGENT"]).optional(),
 
   assigneeId: z.string().uuid().optional(),
 
@@ -49,34 +38,19 @@ export const getTicketsQuerySchema = z.object({
 // Update ticket details
 export const updateTicketSchema = z
   .object({
-    title: z
-      .string()
-      .trim()
-      .min(3)
-      .max(200)
-      .optional(),
+    title: z.string().trim().min(3).max(200).optional(),
 
-    description: z
-      .string()
-      .trim()
-      .min(5)
-      .optional(),
+    description: z.string().trim().min(5).optional(),
 
-    priority: z
-      .enum(["LOW", "MEDIUM", "HIGH", "URGENT"])
-      .optional(),
+    priority: z.enum(["LOW", "MEDIUM", "HIGH", "URGENT"]).optional(),
   })
-  .refine(
-    (data) => Object.values(data).some((value) => value !== undefined),
-    { error: "At least one field is required" },
-  );
+  .refine((data) => Object.values(data).some((value) => value !== undefined), {
+    error: "At least one field is required",
+  });
 
 // Assign or unassign ticket
 export const assignTicketSchema = z.object({
-  assigneeId: z
-    .string()
-    .uuid("Invalid assignee ID")
-    .nullable(),
+  assigneeId: z.string().uuid("Invalid assignee ID").nullable(),
 });
 
 // Update ticket status

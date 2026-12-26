@@ -43,10 +43,7 @@ export const createComment = async (req: Request, res: Response) => {
   try {
     const ticketId = req.params.ticketId;
 
-    if (
-      typeof ticketId !== "string" ||
-      !z.string().uuid().safeParse(ticketId).success
-    ) {
+    if (typeof ticketId !== "string" || !z.string().uuid().safeParse(ticketId).success) {
       return res.status(400).json({
         success: false,
         message: "Invalid ticket ID",
@@ -97,10 +94,7 @@ export const getTicketComments = async (req: Request, res: Response) => {
   try {
     const ticketId = req.params.ticketId;
 
-    if (
-      typeof ticketId !== "string" ||
-      !z.string().uuid().safeParse(ticketId).success
-    ) {
+    if (typeof ticketId !== "string" || !z.string().uuid().safeParse(ticketId).success) {
       return res.status(400).json({
         success: false,
         message: "Invalid ticket ID",
@@ -109,10 +103,7 @@ export const getTicketComments = async (req: Request, res: Response) => {
 
     const auth = res.locals.auth as AuthPayload;
 
-    const comments = await commentService.getTicketComments(
-      ticketId,
-      auth.organizationId,
-    );
+    const comments = await commentService.getTicketComments(ticketId, auth.organizationId);
 
     return res.status(200).json({
       success: true,

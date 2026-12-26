@@ -13,9 +13,7 @@ interface CreateNotificationInput {
 }
 
 // Create and deliver notification to one user
-export const createNotification = async (
-  data: CreateNotificationInput,
-) => {
+export const createNotification = async (data: CreateNotificationInput) => {
   // Verify recipient belongs to this organization and is active
   const user = await prisma.user.findFirst({
     where: {
@@ -60,9 +58,7 @@ export const createNotifications = async (
   data: Omit<CreateNotificationInput, "userId">,
   excludeUserId?: string,
 ) => {
-  const uniqueUserIds = [...new Set(userIds)].filter(
-    (userId) => userId !== excludeUserId,
-  );
+  const uniqueUserIds = [...new Set(userIds)].filter((userId) => userId !== excludeUserId);
 
   return Promise.all(
     uniqueUserIds.map((userId) =>
@@ -157,10 +153,7 @@ export const markNotificationAsRead = async (
   });
 };
 
-export const markAllNotificationsAsRead = async (
-  organizationId: string,
-  userId: string,
-) => {
+export const markAllNotificationsAsRead = async (organizationId: string, userId: string) => {
   const result = await prisma.notification.updateMany({
     where: {
       organizationId,

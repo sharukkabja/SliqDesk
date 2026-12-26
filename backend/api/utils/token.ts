@@ -22,8 +22,7 @@ export const generateAccessToken = (payload: TokenPayload): string => {
     secret,
     {
       subject: payload.userId,
-      expiresIn: (process.env.ACCESS_TOKEN_EXPIRES_IN ||
-        "15m") as SignOptions["expiresIn"],
+      expiresIn: (process.env.ACCESS_TOKEN_EXPIRES_IN || "15m") as SignOptions["expiresIn"],
     },
   );
 };

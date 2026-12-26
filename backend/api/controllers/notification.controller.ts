@@ -21,11 +21,7 @@ export const getMyNotifications = async (req: Request, res: Response) => {
       });
     }
 
-    const result = await getNotifications(
-      auth.organizationId,
-      auth.userId,
-      validation.data,
-    );
+    const result = await getNotifications(auth.organizationId, auth.userId, validation.data);
 
     return res.status(200).json({
       success: true,
@@ -86,10 +82,7 @@ export const markAllAsRead = async (_req: Request, res: Response) => {
   try {
     const auth = res.locals.auth as AuthPayload;
 
-    const result = await markAllNotificationsAsRead(
-      auth.organizationId,
-      auth.userId,
-    );
+    const result = await markAllNotificationsAsRead(auth.organizationId, auth.userId);
 
     return res.status(200).json({
       success: true,

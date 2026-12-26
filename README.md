@@ -1,6 +1,6 @@
 # SliqDesk - Multi-Tenant Helpdesk Ticketing System
 
-SliqDesk is a multi-tenant helpdesk application that enables organizations to manage customer support tickets, assign agents, track ticket status, and monitor SLA performance.
+SliqDesk is a multi-tenant helpdesk application that enables organizations to manage customer support tickets, assign agents, track ticket status, collaborate through comments, and monitor SLA performance.
 
 ## Tech Stack
 
@@ -25,24 +25,29 @@ SliqDesk is a multi-tenant helpdesk application that enables organizations to ma
 - Axios
 - Tailwind CSS
 
-### Infrastructure
+### Infrastructure & Tools
 - Docker
 - Docker Compose
 - Nginx
+- ESLint
+- Prettier
+- Node.js Test Runner
 
 ## Features
 
 - Multi-tenant organization management.
 - Role-based access control (Admin, Agent, Viewer).
 - JWT authentication and refresh tokens.
+- Organization-level data isolation.
 - Ticket creation, updating, assignment, and status management.
 - Ticket priorities: Low, Medium, High, Urgent.
 - Ticket comments and activity tracking.
 - Real-time updates using Socket.IO.
 - SLA monitoring and overdue ticket tracking.
+- Configurable SLA settings.
 - Notifications.
-- Redis and BullMQ background processing.
-- Organization-level data isolation.
+- Redis and BullMQ background job processing.
+- Database migrations and automated demo seeding.
 
 ## Prerequisites
 
@@ -50,8 +55,9 @@ Install the following:
 
 - Docker Desktop
 - Docker Compose (included with Docker Desktop)
+- Git
 
-No separate Node.js, PostgreSQL, or Redis installation is required to run the application using Docker.
+No separate Node.js, PostgreSQL, or Redis installation is required to run the complete application using Docker.
 
 ## Getting Started
 
@@ -64,7 +70,7 @@ cd SliqDesk
 
 ### 2. Configure environment variables
 
-Copy the example environment file:
+Copy the root example environment file:
 
 **Windows PowerShell:**
 
@@ -72,7 +78,19 @@ Copy the example environment file:
 Copy-Item .env.example backend/.env
 ```
 
+**macOS / Linux:**
+
+```bash
+cp .env.example backend/.env
+```
+
 Update the JWT secrets in `backend/.env` with strong random values before using the application.
+
+The Docker Compose configuration provides the database URL and Redis connection settings for the backend container.
+
+The frontend also includes `frontend/.env.example` for local frontend development.
+
+Never commit actual `.env` files or production secrets.
 
 ### 3. Start the application
 
@@ -82,16 +100,24 @@ Run the following command from the project root:
 docker compose up --build -d
 ```
 
-Docker Compose starts:
+Docker Compose starts the following services:
 
 - PostgreSQL database
 - Redis
 - Node.js backend
 - React frontend served through Nginx
 
-The backend automatically applies database migrations during startup.
+The backend waits for PostgreSQL and Redis health checks before starting. It automatically applies database migrations during startup.
 
-### 4. Seed the database
+### 4. Verify running containers
+
+```bash
+docker compose ps
+```
+
+All four services should be running. PostgreSQL and Redis should report healthy status.
+
+### 5. Seed the database
 
 Run:
 
@@ -99,16 +125,16 @@ Run:
 docker compose exec backend npm run db:seed
 ```
 
-This creates:
+The seed script creates:
 
-- 2 demo organizations
-- 6 demo users
-- 6 sample tickets
-- SLA settings for both organizations
+- 2 demo organizations.
+- 6 demo users.
+- 6 sample tickets.
+- SLA settings for both organizations.
 
 The seed script can be executed again without creating duplicate demo records.
 
-### 5. Access the application
+### 6. Access the application
 
 | Service | URL |
 |---|---|
@@ -143,6 +169,8 @@ The seed script can be executed again without creating duplicate demo records.
 
 ## Docker Commands
 
+Run these commands from the project root.
+
 ### Start containers
 
 ```bash
@@ -161,7 +189,7 @@ docker compose up --build -d
 docker compose ps
 ```
 
-### View logs
+### View all service logs
 
 ```bash
 docker compose logs -f
@@ -171,6 +199,12 @@ docker compose logs -f
 
 ```bash
 docker compose logs -f backend
+```
+
+### View frontend logs
+
+```bash
+docker compose logs -f frontend
 ```
 
 ### Stop containers
@@ -187,40 +221,26 @@ docker compose down -v
 
 > Warning: `docker compose down -v` deletes persisted PostgreSQL and Redis data.
 
-## Project Structure
+## Running Backend Tests
 
-```text
-SliqDesk/
-â”œâ”€â”€ backend/
-â”‚   â”œâ”€â”€ api/
-â”‚   â”‚   â”œâ”€â”€ config/
-â”‚   â”‚   â”œâ”€â”€ controllers/
-â”‚   â”‚   â”œâ”€â”€ middleware/
-â”‚   â”‚   â”œâ”€â”€ prisma/
-â”‚   â”‚   â”‚   â”œâ”€â”€ migrations/
-â”‚   â”‚   â”‚   â”œâ”€â”€ schema.prisma
-â”‚   â”‚   â”‚   â””â”€â”€ seed.cjs
-â”‚   â”‚   â”œâ”€â”€ queues/
-â”‚   â”‚   â”œâ”€â”€ realtime/
-â”‚   â”‚   â”œâ”€â”€ routes/
-â”‚   â”‚   â”œâ”€â”€ services/
-â”‚   â”‚   â”œâ”€â”€ utils/
-â”‚   â”‚   â”œâ”€â”€ validators/
-â”‚   â”‚   â””â”€â”€ workers/
-â”‚   â”œâ”€â”€ server.ts
-â”‚   â”œâ”€â”€ Dockerfile
-â”‚   â””â”€â”€ package.json
-â”‚
-â”œâ”€â”€ frontend/
-â”‚   â”œâ”€â”€ src/
-â”‚   â”œâ”€â”€ Dockerfile
-â”‚   â”œâ”€â”€ nginx.conf.template
-â”‚   â””â”€â”€ package.json
-â”‚
-â”œâ”€â”€ docker-compose.yml
-â”œâ”€â”€ .env.example
-â””â”€â”€ README.md
+From the backend directory:
+
+```bash
+cd backend
+npm install
+npm test
 ```
+
+The backend test suite covers:
+
+- JWT access token generation and verification.
+- Refresh token generation and hashing.
+- Token expiration calculations.
+- SLA input validation.
+- SLA service operations.
+- Ticket retrieval and missing ticket handling.
+- Ticket status transitions.
+- Ticket access permissions.
 
 ## Running Frontend Tests
 
@@ -232,19 +252,58 @@ npm install
 npm test
 ```
 
-Run type checking:
+Frontend tests cover:
+
+- Authentication route protection.
+- API client behavior.
+- Role-based permission utilities.
+- SLA utility functions.
+
+## Code Quality
+
+### Backend
+
+Run linting:
+
+```bash
+cd backend
+npm run lint
+```
+
+Check formatting:
+
+```bash
+npm run format:check
+```
+
+Format files:
+
+```bash
+npm run format
+```
+
+Run TypeScript build:
+
+```bash
+npm run build
+```
+
+### Frontend
+
+Run linting:
+
+```bash
+cd frontend
+npm run lint
+```
+
+Run TypeScript type checking:
 
 ```bash
 npm run typecheck
 ```
 
-Run linting:
-
-```bash
-npm run lint
-```
-
-Create a production frontend build:
+Create a production build:
 
 ```bash
 npm run build
@@ -254,13 +313,19 @@ npm run build
 
 SliqDesk uses PostgreSQL with Prisma ORM.
 
-Database migrations are stored in:
+### Database schema
+
+```text
+backend/api/prisma/schema.prisma
+```
+
+### Database migrations
 
 ```text
 backend/api/prisma/migrations/
 ```
 
-The Docker backend runs:
+The Docker backend automatically runs:
 
 ```bash
 npx prisma migrate deploy
@@ -268,19 +333,123 @@ npx prisma migrate deploy
 
 during startup.
 
-The demo seed script is located at:
+### Seed script
 
 ```text
 backend/api/prisma/seed.cjs
 ```
 
-## Notes
+Run the seed script:
+
+```bash
+docker compose exec backend npm run db:seed
+```
+
+## Troubleshooting
+
+### Check container status
+
+```bash
+docker compose ps
+```
+
+### Check backend logs
+
+```bash
+docker compose logs -f backend
+```
+
+### Check database logs
+
+```bash
+docker compose logs -f db
+```
+
+### Check Redis logs
+
+```bash
+docker compose logs -f redis
+```
+
+### Apply pending migrations manually
+
+```bash
+docker compose exec backend npx prisma migrate deploy
+```
+
+### Rebuild application containers
+
+```bash
+docker compose down
+docker compose up --build -d
+```
+
+### Reset the database
+
+```bash
+docker compose down -v
+docker compose up --build -d
+docker compose exec backend npm run db:seed
+```
+
+> Warning: Resetting the database permanently deletes existing persisted data.
+
+## Project Structure
+
+```text
+SliqDesk/
+├── backend/
+│   ├── api/
+│   │   ├── config/
+│   │   ├── controllers/
+│   │   ├── middleware/
+│   │   ├── prisma/
+│   │   │   ├── migrations/
+│   │   │   ├── schema.prisma
+│   │   │   └── seed.cjs
+│   │   ├── queues/
+│   │   ├── realtime/
+│   │   ├── routes/
+│   │   ├── services/
+│   │   ├── utils/
+│   │   ├── validators/
+│   │   └── workers/
+│   ├── Dockerfile
+│   ├── prisma.config.ts
+│   ├── server.ts
+│   └── package.json
+├── frontend/
+│   ├── src/
+│   │   ├── components/
+│   │   ├── constants/
+│   │   ├── contexts/
+│   │   ├── hooks/
+│   │   ├── layouts/
+│   │   ├── pages/
+│   │   ├── routes/
+│   │   ├── services/
+│   │   ├── types/
+│   │   └── utils/
+│   ├── Dockerfile
+│   ├── nginx.conf.template
+│   └── package.json
+├── docker-compose.yml
+├── .env.example
+├── .gitignore
+└── README.md
+```
+
+## Important Notes
 
 - Each organization has isolated users and tickets.
 - User roles determine available permissions.
 - Redis is used for background job processing.
+- BullMQ handles asynchronous SLA-related jobs.
 - Socket.IO supports real-time communication.
-- Docker Compose provides the complete local development environment.
+- PostgreSQL stores application data.
+- Prisma manages database schema and migrations.
+- Docker Compose provides the complete local application environment.
+- Environment files and generated build artifacts are excluded from version control.
 
 ---
 
